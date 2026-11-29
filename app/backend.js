@@ -17,7 +17,7 @@ const Backend = {
     this.auth.onAuthStateChanged((u) => this.onUser && this.onUser(u));
   },
   async google() {
-    await this.auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());
+    await this.auth.signInWithRedirect(new firebase.auth.GoogleAuthProvider());
   },
   async getProfile(uid) {
     const s = await this.db.doc("users/" + uid).get();
