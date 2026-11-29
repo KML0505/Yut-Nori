@@ -15,6 +15,10 @@ const Backend = {
     this.db = firebase.firestore();
     this.on = true;
     this.auth.onAuthStateChanged((u) => this.onUser && this.onUser(u));
+    this.auth.getRedirectResult().catch((e) => {
+      console.error("Google sign-in redirect failed:", e);
+      if (typeof toast === "function") toast(e.message);
+    });
   },
   async google() {
     await this.auth.signInWithRedirect(new firebase.auth.GoogleAuthProvider());
