@@ -1,0 +1,11 @@
+{
+  "name": "yut-nori",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "npx --yes serve . -l 3000 --no-clipboard"
+  },
+  "dependencies": {
+    "firebase": "^13.1.0"
+  }
+}

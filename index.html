@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Yut Nori</title>
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#f2ecdf" />
+    <link rel="stylesheet" href="css/style.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <div class="floating-sticks" aria-hidden="true">
+      <svg class="floating-board" viewBox="0 0 200 200" focusable="false">
+        <rect class="board-surface" x="8" y="8" width="184" height="184" rx="4" />
+        <g class="board-lines">
+          <path d="M24 24H176V176H24Z M24 24L100 100L176 24 M176 24L100 100L176 176 M176 176L100 100L24 176 M24 176L100 100L24 24" />
+        </g>
+        <g class="board-points">
+          <circle cx="24" cy="24" r="5" />
+          <circle cx="62" cy="24" r="3" />
+          <circle cx="100" cy="24" r="3" />
+          <circle cx="138" cy="24" r="3" />
+          <circle cx="176" cy="24" r="5" />
+          <circle cx="176" cy="62" r="3" />
+          <circle cx="176" cy="100" r="3" />
+          <circle cx="176" cy="138" r="3" />
+          <circle cx="176" cy="176" r="5" />
+          <circle cx="138" cy="176" r="3" />
+          <circle cx="100" cy="176" r="3" />
+          <circle cx="62" cy="176" r="3" />
+          <circle cx="24" cy="176" r="5" />
+          <circle cx="24" cy="138" r="3" />
+          <circle cx="24" cy="100" r="3" />
+          <circle cx="24" cy="62" r="3" />
+          <circle cx="100" cy="100" r="5" />
+        </g>
+      </svg>
+      <i></i><i></i><i></i><i></i><i></i><i></i>
+    </div>
+    <nav>
+      <button class="brand" onclick="show('home')">YUT NORI</button>
+      <div>
+        <button class="g" onclick="show('rules')">Rules</button
+        ><button class="g" id="navp" onclick="show('profile')">Sign in</button>
+      </div>
+    </nav>
+
+    <main id="main">
+      <section class="v on" id="home">
+        <div class="hero">
+          <div class="hero-copy">
+            <p class="eyebrow">A Traditional Korean Board Game</p>
+            <h1 class="title" id="ttl">Yut <em>Nori</em></h1>
+            <p class="sub">
+              Four sticks. One winding path. Bring every piece home.
+            </p>
+            <div class="stick-mark" aria-hidden="true">
+              <i></i><i></i><i></i><i></i>
+            </div>
+          </div>
+          <div class="home-menu">
+            <div class="menu-heading">
+              <h2>Choose your table</h2>
+            </div>
+            <div class="modes">
+              <button onclick="play(1)">1 Player<small>Practice against the computer</small></button
+              ><button onclick="play(2)">2 Players<small>Pass and play</small></button>
+              <button onclick="play(3)">3 Players<small>Pass and play</small></button
+              ><button onclick="play(4)">4 Players<small>Pass and play</small></button>
+              <button class="party-mode" onclick="party()">
+                Party Mode<small>Play together online</small>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="v" id="auth">
+        <div class="card narrow">
+          <h2>Play or sign in</h2>
+          <button class="g" style="width: 100%" onclick="google()">
+            Continue with Google
+          </button>
+          <div class="auth-divider">then choose a nickname</div>
+          <label for="nick">Nickname</label>
+          <input
+            id="nick"
+            name="nickname"
+            maxlength="16"
+            autocomplete="off"
+            placeholder="Choose a nickname…"
+          />
+          <button style="width: 100%" onclick="login()">Sign in / Log in</button>
+          <small class="form-note"
+            >New nickname creates an account; an existing one logs in. One
+            nickname per account keeps the leaderboard fair.</small
+          >
+          <div class="auth-divider">or play without an account</div>
+          <button class="g" style="width: 100%" onclick="playAsGuest()">
+            Play as guest
+          </button>
+        </div>
+      </section>
+
+      <section class="v" id="profile">
+        <div class="card">
+          <div class="row" style="justify-content: space-between">
+            <h2 id="pname"></h2>
+            <button class="g" onclick="logout()">Sign out</button>
+          </div>
+          <h3>Profile picture</h3>
+          <div class="row">
+            <label class="sr-only" for="avcol">Avatar color</label>
+            <input
+              type="color"
+              id="avcol"
+              style="width: 60px; padding: 2px; height: 44px"
+              oninput="setAvColor(this.value)"
+            />
+            <div class="row" id="avopts"></div>
+            <span id="avprev"></span>
+          </div>
+          <h3 style="margin-top: 24px">My piece</h3>
+          <div class="row">
+            <label class="sr-only" for="pcol">Piece color</label>
+            <input
+              type="color"
+              id="pcol"
+              style="width: 60px; padding: 2px; height: 44px"
+              oninput="setPc({ color: this.value })"
+            />
+            <div id="pcopts" class="row"></div>
+            <span id="pprev"></span>
+          </div>
+          <h3 style="margin-top: 24px">
+            Game stats
+            <small style="color: var(--mut); font-weight: 400"
+              >(2–4 player games only)</small
+            >
+          </h3>
+          <table>
+            <tr>
+              <th>Played</th>
+              <th>Wins</th>
+              <th>Losses</th>
+            </tr>
+            <tr id="stats"></tr>
+          </table>
+        </div>
+      </section>
+
+      <section class="v" id="rules">
+        <div class="card rules">
+          <h2>How to play Yut Nori</h2>
+          <p>
+            Be the first to get all four of your pieces around the board and
+            back home.
+          </p>
+          <h3>Throwing the sticks</h3>
+          <table>
+            <tr>
+              <td>Do (1 flat side up)</td>
+              <td>Move 1</td>
+            </tr>
+            <tr>
+              <td>Ge (2 flat)</td>
+              <td>Move 2</td>
+            </tr>
+            <tr>
+              <td>Geol (3 flat)</td>
+              <td>Move 3</td>
+            </tr>
+            <tr>
+              <td>Yut (4 flat)</td>
+              <td>Move 4 and throw again</td>
+            </tr>
+            <tr>
+              <td>Mo (0 flat)</td>
+              <td>Move 5 and throw again</td>
+            </tr>
+          </table>
+          <h3>Rules</h3>
+          <ul>
+            <li>
+              Each turn, throw once and move one of your pieces (or a stack) by
+              that many spaces.
+            </li>
+            <li>
+              Landing exactly on a corner lets that piece take the shortcut
+              through the middle on its next move.
+            </li>
+            <li>
+              Pieces of yours on the same space form a stack and move together.
+            </li>
+            <li>
+              Landing on an opponent sends their piece back home, and you throw
+              again.
+            </li>
+            <li>
+              Passing the starting corner after the last space brings a piece
+              home. Bring all four home to win.
+            </li>
+          </ul>
+          <p>
+            Only games with 2–4 players count toward your stats. AI games are
+            for practice.
+          </p>
+        </div>
+      </section>
+
+      <section class="v" id="game">
+        <div class="game">
+          <div id="side"></div>
+          <div><svg id="board" viewBox="0 0 520 520"></svg></div>
+          <div class="card">
+            <div class="sticks" id="sticks"></div>
+            <div class="res" id="res"></div>
+            <div
+              class="move-options"
+              id="move-options"
+              role="group"
+              aria-label="Available moves"
+            ></div>
+            <button style="width: 100%" id="rollb" onclick="doRoll()">
+              Throw sticks
+            </button>
+            <p
+              id="hint"
+              aria-live="polite"
+              style="color: var(--mut); font-size: 14px"
+            ></p>
+            <button class="g" style="width: 100%" onclick="leaveCurrentGame()">
+              Leave game
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div class="modal" id="modal">
+      <div class="card narrow" id="mbox"></div>
+    </div>
+    <div class="toast" id="toast" aria-live="polite"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-app-compat.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-auth-compat.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-firestore-compat.js"></script>
+    <script src="app/firebase-config.js"></script>
+    <script src="app/backend.js"></script>
+    <script src="app/app.js"></script>
+  </body>
+</html>
