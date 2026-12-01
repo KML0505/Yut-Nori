@@ -6,22 +6,60 @@ const Backend = {
   init() {
     if (
       !window.firebase ||
+      typeof FIREBASE_CONFIG === "undefined" ||
       !FIREBASE_CONFIG.apiKey ||
       FIREBASE_CONFIG.apiKey.startsWith("YOUR")
     )
       return;
-    firebase.initializeApp(FIREBASE_CONFIG);
-    this.auth = firebase.auth();
-    this.db = firebase.firestore();
-    this.on = true;
-    this.auth.onAuthStateChanged((u) => this.onUser && this.onUser(u));
-    this.auth.getRedirectResult().catch((e) => {
-      console.error("Google sign-in redirect failed:", e);
-      if (typeof toast === "function") toast(e.message);
-    });
+
+    try {
+      if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+      this.auth = firebase.auth();
+      this.db = firebase.firestore();
+      this.on = true;
+      this.auth.onAuthStateChanged((user) => {
+        this.user = user;
+        if (this.onUser) {
+          Promise.resolve(this.onUser(user)).catch((e) => {
+            console.error("Firebase auth state handling failed:", e);
+            if (typeof toast === "function") toast(this.authError(e));
+          });
+        }
+      });
+      this.auth.getRedirectResult().catch((e) => {
+        console.error("Google sign-in redirect failed:", e);
+        if (typeof toast === "function") toast(this.authError(e));
+      });
+    } catch (e) {
+      console.error("Firebase initialization failed:", e);
+      if (typeof toast === "function") toast(this.authError(e));
+    }
+  },
+  authError(e) {
+    const messages = {
+      "auth/unauthorized-domain": "This site domain is not authorized in Firebase Authentication. Add your Vercel domain under Firebase Authentication settings.",
+      "auth/popup-blocked": "The sign-in popup was blocked. Allow popups for this site and try again.",
+      "auth/popup-closed-by-user": "Google sign-in was cancelled before it finished.",
+      "auth/operation-not-supported-in-this-environment": "This browser cannot open the Google sign-in popup. Trying redirect sign-in instead.",
+      "auth/network-request-failed": "A network error interrupted sign-in. Check your connection and try again.",
+      "permission-denied": "Firestore denied the profile request. Check that Firestore is enabled and its rules allow this signed-in user to read their profile.",
+    };
+    return messages[e?.code] || e?.message || "Firebase sign-in failed.";
   },
   async google() {
-    await this.auth.signInWithRedirect(new firebase.auth.GoogleAuthProvider());
+    const provider = new firebase.auth.GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: "select_account" });
+
+    // Prefer a popup; use redirect only when the browser does not support popups.
+    try {
+      await this.auth.signInWithPopup(provider);
+    } catch (e) {
+      if (e?.code === "auth/operation-not-supported-in-this-environment") {
+        await this.auth.signInWithRedirect(provider);
+        return;
+      }
+      throw e;
+    }
   },
   async getProfile(uid) {
     const s = await this.db.doc("users/" + uid).get();
@@ -31,7 +69,7 @@ const Backend = {
     return this.db
       .doc("users/" + uid)
       .set(p, { merge: true })
-      .catch((e) => console.error(e));
+      .catch((e) => console.error("Profile save failed:", e));
   },
   // Unique nickname: one Google account = one profile, and nicknames/{lowercase} can only be claimed once.
   claim(uid, name, p) {
