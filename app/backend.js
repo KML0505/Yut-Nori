@@ -38,7 +38,7 @@ const Backend = {
   authError(e) {
     const messages = {
       "auth/unauthorized-domain": "This site domain is not authorized in Firebase Authentication. Add your Vercel domain under Firebase Authentication settings.",
-      "auth/popup-blocked": "The sign-in popup was blocked. Allow popups for this site and try again.",
+      "auth/popup-blocked": "The sign-in popup was blocked. Trying the full-page Google sign-in instead.",
       "auth/popup-closed-by-user": "Google sign-in was cancelled before it finished.",
       "auth/operation-not-supported-in-this-environment": "This browser cannot open the Google sign-in popup. Trying redirect sign-in instead.",
       "auth/network-request-failed": "A network error interrupted sign-in. Check your connection and try again.",
@@ -50,11 +50,16 @@ const Backend = {
     const provider = new firebase.auth.GoogleAuthProvider();
     provider.setCustomParameters({ prompt: "select_account" });
 
-    // Prefer a popup; use redirect only when the browser does not support popups.
+    // If Chrome blocks the popup (or popups are unsupported), use Firebase's full-page redirect flow.
     try {
       await this.auth.signInWithPopup(provider);
     } catch (e) {
-      if (e?.code === "auth/operation-not-supported-in-this-environment") {
+      if (
+        [
+          "auth/popup-blocked",
+          "auth/operation-not-supported-in-this-environment",
+        ].includes(e?.code)
+      ) {
         await this.auth.signInWithRedirect(provider);
         return;
       }
