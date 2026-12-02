@@ -25,7 +25,7 @@ function save() {
   try {
     localStorage.setItem("yut", JSON.stringify(DB));
   } catch (e) {}
-  if (Backend.on && me && me.uid) Backend.saveProfile(me.uid, me);
+  if (Backend.on && me && me.uid && !me.guest) Backend.saveProfile(me.uid, me);
 }
 function toast(t) {
   const e = $("#toast");
@@ -39,10 +39,11 @@ function show(v) {
     .querySelectorAll(".v")
     .forEach((e) => e.classList.toggle("on", e.id == v));
   if (v == "profile") {
-    if (!me || me.guest) return show("auth");
+    if (!me) return show("auth");
+    if (me.guest) return show("auth");
     renderProfile();
   }
-  $("#navp").textContent = me && !me.guest ? me.name : "Sign in";
+  $("#navp").textContent = me?.guest ? "Guest" : me?.name || "Sign in";
   scrollTo(0, 0);
 }
 function face(f, color, big) {
@@ -114,24 +115,29 @@ function done() {
 }
 async function playAsGuest() {
   guestSession = true;
-  if (Backend.on && (Backend.user || Backend.auth.currentUser)) {
+  if (Backend.on) {
     try {
-      await Backend.auth.signOut();
+      const credential = await Backend.ensureGuestAuth();
+      me = Object.assign(newUser("Guest"), {
+        guest: true,
+        uid: credential.user.uid,
+      });
     } catch (e) {
       guestSession = false;
       return toast(e.message);
     }
+  } else {
+    me = Object.assign(newUser("Guest"), { guest: true, uid: "guest-local" });
   }
-  me = Object.assign(newUser("Guest"), { guest: true });
   done();
 }
-function logout() {
+async function logout() {
   guestSession = false;
-  if (Backend.on) Backend.auth.signOut();
+  if (Backend.on) await Backend.auth.signOut().catch(() => {});
   DB.cur = null;
   me = null;
   try {
-    localStorage.setItem("yut", JSON.stringify(DB));
+    localStorage.removeItem("yut");
   } catch (e) {}
   show("home");
 }
@@ -147,7 +153,6 @@ let PARTY = null,
   unsub = null,
   activePartyCode = null;
 function party() {
-  if (me && me.guest) return toast("Sign in to play Party Mode");
   if (!me) return show("auth");
   if (!Backend.on) return toast("Party mode needs Firebase configured");
   $("#mbox").className = "card narrow";
@@ -617,7 +622,9 @@ function move(i) {
 function end(w) {
   let t = "";
   $("#mbox").className = "card narrow";
-  if (G.online) {
+  if (me?.guest) {
+    t = "Guest results aren't saved to stats.";
+  } else if (G.online) {
     const marker = "yut-result-" + G.gameId + "-" + me.uid;
     let recorded = false;
     try {
@@ -633,14 +640,15 @@ function end(w) {
       } catch (e) {}
     }
     t = "Result saved to your stats.";
-  } else if (G.n >= 2 && !me.guest) {
+  } else if (G.n >= 2) {
     ensureStats();
     me.stats.played++;
     if (w === G.pl[0]) me.stats.wins++;
     save();
     t = "Result saved to your stats.";
-  } else if (me.guest) t = "Guest results aren't saved to stats.";
-  else t = "Practice game: not counted.";
+  } else {
+    t = "Practice game: not counted.";
+  }
   $("#mbox").innerHTML = G.online
     ? `<h2>${esc(w.name)} wins!</h2><p style="color:var(--mut)">${t}</p><button class="g" onclick="leaveParty()">Leave game</button>`
     : `<h2>${esc(w.name)} wins!</h2><p style="color:var(--mut)">${t}</p><div class="row"><button onclick="closeM();start(${G.n})">Play again</button><button class="g" onclick="closeM();show('home')">Home</button></div>`;
@@ -726,8 +734,10 @@ addEventListener("keydown", (e) => {
 Backend.onUser = async (u) => {
   Backend.user = u;
   if (!u) return;
-  if (guestSession) {
-    Backend.auth.signOut().catch((e) => toast(e.message));
+  if (guestSession) return;
+  if (u.isAnonymous) {
+    me = Object.assign(newUser("Guest"), { guest: true, uid: u.uid });
+    show("home");
     return;
   }
   const p = await Backend.getProfile(u.uid);
