@@ -70,10 +70,9 @@ const Backend = {
   async ensureGuestAuth() {
     if (!this.on) throw new Error("Firebase is not configured.");
     const current = this.auth.currentUser;
-    if (current?.isAnonymous) return current;
+    if (current?.isAnonymous) return { user: current };
     if (current) await this.auth.signOut();
-    const credential = await this.auth.signInAnonymously();
-    return credential.user;
+    return this.auth.signInAnonymously();
   },
   async getProfile(uid) {
     const s = await this.db.doc("users/" + uid).get();
