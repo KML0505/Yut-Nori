@@ -4,13 +4,7 @@ const Backend = {
   user: null,
   onUser: null,
   init() {
-    if (
-      !window.firebase ||
-      typeof FIREBASE_CONFIG === "undefined" ||
-      !FIREBASE_CONFIG.apiKey ||
-      FIREBASE_CONFIG.apiKey.startsWith("YOUR")
-    ) return;
-
+    if (!window.firebase || typeof FIREBASE_CONFIG === "undefined" || !FIREBASE_CONFIG.apiKey || FIREBASE_CONFIG.apiKey.startsWith("YOUR")) return;
     try {
       if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
       this.auth = firebase.auth();
@@ -18,12 +12,10 @@ const Backend = {
       this.on = true;
       this.auth.onAuthStateChanged((user) => {
         this.user = user;
-        if (this.onUser) {
-          Promise.resolve(this.onUser(user)).catch((e) => {
-            console.error("Firebase auth state handling failed:", e);
-            if (typeof toast === "function") toast(this.authError(e));
-          });
-        }
+        if (this.onUser) Promise.resolve(this.onUser(user)).catch((e) => {
+          console.error("Firebase auth state handling failed:", e);
+          if (typeof toast === "function") toast(this.authError(e));
+        });
       });
       this.auth.getRedirectResult().catch((e) => {
         console.error("Google sign-in redirect failed:", e);
@@ -75,8 +67,7 @@ const Backend = {
       .catch((e) => console.error("Profile save failed:", e));
   },
   claim(uid, name, p) {
-    const nk = this.db.doc("nicknames/" + name.toLowerCase()),
-      uk = this.db.doc("users/" + uid);
+    const nk = this.db.doc("nicknames/" + name.toLowerCase()), uk = this.db.doc("users/" + uid);
     return this.db.runTransaction(async (t) => {
       if ((await t.get(nk)).exists) throw new Error("Nickname is taken");
       if ((await t.get(uk)).exists) throw new Error("This account already has a nickname");
@@ -127,24 +118,8 @@ const Backend = {
       if (d.status !== "lobby") throw new Error("This party has already started");
       if (d.host === uid) throw new Error("The party leader does not need to ready up");
       if (!d.playerIds.includes(uid)) throw new Error("You are not in this party");
-      const players = d.players.map((p) => p.uid === uid ? { ...p, ready: Boolean(ready) } : p);
-      t.update(r, { players });
+      t.update(r, { players: d.players.map((p) => p.uid === uid ? { ...p, ready: Boolean(ready) } : p) });
     });
-  },
-  sendPartyMessage(code, u, text) {
-    const message = String(text).trim().slice(0, 300);
-    if (!message) return Promise.resolve();
-    return this.db.collection(`parties/${code}/messages`).add({
-      uid: u.uid,
-      name: u.guest ? "Guest" : u.name,
-      text: message,
-      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
-    });
-  },
-  watchPartyMessages(code, cb, onError) {
-    return this.db.collection(`parties/${code}/messages`)
-      .orderBy("createdAt", "asc").limitToLast(50)
-      .onSnapshot((snapshot) => cb(snapshot.docs.map((d) => ({ id: d.id, ...d.data() }))), onError);
   },
   startPartyGame(code, game) {
     const r = this.db.doc("parties/" + code);
@@ -155,8 +130,7 @@ const Backend = {
       if (d.host !== this.auth.currentUser?.uid) throw new Error("Only the party leader can start the game");
       if (d.status !== "lobby") throw new Error("This game has already started");
       if (d.players.length < 2) throw new Error("At least two players are needed to start");
-      if (!d.players.filter((p) => p.uid !== d.host).every((p) => p.ready === true))
-        throw new Error("All guests must be ready before the leader can start");
+      if (!d.players.filter((p) => p.uid !== d.host).every((p) => p.ready === true)) throw new Error("All guests must be ready before the leader can start");
       t.update(r, { status: "playing", game });
     });
   },
@@ -166,8 +140,7 @@ const Backend = {
       const s = await t.get(r);
       if (!s.exists) throw new Error("Party not found");
       const d = s.data(), current = d.game, uid = this.auth.currentUser?.uid;
-      if (d.status !== "playing" || !current || current.version !== expectedVersion)
-        throw new Error("The game changed. Please try again.");
+      if (d.status !== "playing" || !current || current.version !== expectedVersion) throw new Error("The game changed. Please try again.");
       if (current.pl[current.turn]?.uid !== uid) throw new Error("It is not your turn");
       t.update(r, { game: { ...game, version: expectedVersion + 1 } });
     });

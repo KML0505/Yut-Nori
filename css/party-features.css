@@ -1,4 +1,4 @@
-/* Party lobby, readiness, profile cards, and chat presentation */
+/* Party waiting lounge and still game pieces */
 .party-lobby {
   width: min(900px, calc(100vw - 40px));
   max-width: 900px;
@@ -59,91 +59,11 @@
   background: #e8f2e9;
   border-color: #b7d4bb;
 }
-.party-profile-details {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  margin-top: 16px;
-  padding-top: 13px;
-  border-top: 1px solid #eee6d8;
-}
-.party-profile-detail {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-  color: var(--mut);
-  font-size: 11px;
-}
-.party-profile-label {
-  display: block;
-  margin-right: auto;
-  color: var(--tx);
-  font-size: 11px;
-  font-weight: 650;
-}
-.party-profile-swatch {
-  flex: 0 0 18px;
-  width: 18px;
-  height: 18px;
-  border: 1px solid rgb(0 0 0 / 12%);
-  border-radius: 50%;
-  background: var(--profile-color, var(--ac));
-}
-.party-chat-dock {
-  position: fixed;
-  right: max(20px, env(safe-area-inset-right, 0px));
-  bottom: max(20px, env(safe-area-inset-bottom, 0px));
-  z-index: 10;
-  width: min(340px, calc(100vw - 32px));
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--card);
-  box-shadow: 0 14px 42px rgb(41 38 31 / 20%);
-}
-.party-chat-dock[hidden] { display: none; }
-.party-chat-dock.in-lobby {
-  position: static;
-  width: 100%;
-  margin-top: 22px;
-  box-shadow: none;
-}
-.party-chat-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 62px;
-  padding: 10px 12px 10px 16px;
-  border-bottom: 1px solid var(--line);
-  background: #f7f0e3;
-}
-.party-chat-head > div { display: grid; grid-template-columns: 9px 1fr; column-gap: 8px; align-items: center; }
-.party-chat-head strong { font-size: 14px; }
-.party-chat-head small { grid-column: 2; color: var(--mut); font-size: 11px; }
-.party-chat-live { width: 8px; height: 8px; border-radius: 50%; background: #5b9669; }
-.party-chat-collapse { width: 34px; height: 34px; padding: 0; font-size: 20px; line-height: 1; }
-.party-chat-content { display: grid; grid-template-rows: minmax(100px, 210px) auto; }
-.party-chat-messages { display: flex; flex-direction: column; gap: 9px; overflow-y: auto; padding: 12px; }
-.party-chat-message { padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fffdf8; overflow-wrap: anywhere; }
-.party-chat-message > div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.party-chat-message strong { font-size: 12px; }
-.party-chat-message time { color: var(--mut); font-size: 10px; }
-.party-chat-message p { margin: 4px 0 0; font-size: 13px; line-height: 1.4; white-space: pre-wrap; }
-.party-chat-empty { margin: auto; color: var(--mut); font-size: 13px; }
-.party-chat-form { display: flex; gap: 8px; padding: 10px; border-top: 1px solid var(--line); }
-.party-chat-form input { min-width: 0; padding: 10px 11px; font-size: 13px; }
-.party-chat-form button { padding: 9px 12px; font-size: 13px; }
-.party-chat-dock.is-collapsed .party-chat-head { border-bottom: 0; }
-.party-chat-dock.is-collapsed .party-chat-content { display: none; }
-/* Keep game pieces still; the rolling-stick animation remains unchanged. */
+/* Keep game pieces still; keep selection-ring feedback animated. */
 .pc, .tray .tok { animation: none !important; translate: none !important; }
 @media (max-width: 600px) {
   .party-lobby { width: calc(100vw - 24px); max-height: calc(100dvh - 24px); padding: 18px; }
   .party-roster { grid-template-columns: minmax(0, 1fr); }
-  .party-profile-details { grid-template-columns: 1fr 1fr; }
-  .party-chat-dock:not(.in-lobby) { right: 12px; bottom: 12px; }
-  .party-chat-content { grid-template-rows: minmax(90px, 180px) auto; }
   .party-lobby-actions { flex-direction: column-reverse; }
   .party-lobby-actions button { width: 100%; }
   .party-ready-note { text-align: center; }
