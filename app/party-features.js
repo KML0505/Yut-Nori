@@ -1,4 +1,4 @@
-// Guest identity, party readiness, and party-only chat UI.
+// Guest defaults, party readiness, full party profiles, and party-only chat.
 let partyChatUnsub = null;
 let partyChatOpen = true;
 let partyEndedGame = null;
@@ -42,14 +42,15 @@ function stopPartyChat() {
 }
 
 function ensurePartyChat() {
-  if (document.querySelector("#party-chat-dock")) return;
-  const dock = document.createElement("aside");
+  let dock = document.querySelector("#party-chat-dock");
+  if (dock) return dock;
+  dock = document.createElement("aside");
   dock.id = "party-chat-dock";
   dock.className = "party-chat-dock";
   dock.setAttribute("aria-label", "Party chat");
   dock.innerHTML = `
     <header class="party-chat-head">
-      <div><span class="party-chat-live"></span><strong>Party chat</strong><small id="party-chat-caption">Only players in this party</small></div>
+      <div><span class="party-chat-live"></span><strong>Party chat</strong><small>Only players in this party</small></div>
       <button class="g party-chat-collapse" type="button" aria-label="Collapse chat" onclick="togglePartyChat()">−</button>
     </header>
     <div class="party-chat-content">
@@ -60,8 +61,8 @@ function ensurePartyChat() {
         <button type="submit" aria-label="Send message">Send</button>
       </form>
     </div>`;
-  document.body.append(dock);
   if (!partyChatOpen) dock.classList.add("is-collapsed");
+  return dock;
 }
 
 function togglePartyChat() {
@@ -76,16 +77,19 @@ function renderPartyMessages(messages) {
   const list = document.querySelector("#party-chat-messages");
   if (!list) return;
   list.innerHTML = messages.map((m) => {
-    const time = m.createdAt?.toDate ? m.createdAt.toDate().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+    const time = m.createdAt?.toDate
+      ? m.createdAt.toDate().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+      : "";
     return `<article class="party-chat-message"><div><strong>${esc(m.name || "Player")}</strong><time>${esc(time)}</time></div><p>${esc(m.text || "")}</p></article>`;
   }).join("") || '<p class="party-chat-empty">Say hello to your party.</p>';
   list.scrollTop = list.scrollHeight;
 }
 
 function watchPartyChat(code) {
-  stopPartyChat();
+  if (partyChatUnsub) partyChatUnsub();
   ensurePartyChat();
-  partyChatUnsub = Backend.watchPartyMessages(code, renderPartyMessages, (e) => toast("Chat unavailable: " + e.message));
+  partyChatUnsub = Backend.watchPartyMessages(code, renderPartyMessages,
+    (e) => toast("Chat unavailable: " + e.message));
 }
 
 async function sendPartyChat(event) {
@@ -101,23 +105,35 @@ async function sendPartyChat(event) {
   }
 }
 
+function safeColor(value) {
+  return /^#[\da-f]{6}$/i.test(value || "") ? value : COL[0];
+}
+
 function renderPartyLobby(code, data) {
   const isLeader = data.host === me.uid;
-  const allReady = data.players.length >= 2 && data.players.every((p) => p.ready === true);
+  const guests = data.players.filter((p) => p.uid !== data.host);
+  const allGuestsReady = guests.length > 0 && guests.every((p) => p.ready === true);
   const current = data.players.find((p) => p.uid === me.uid);
-  const color = current?.avColor || current?.pc?.color || COL[0];
-  $("#mbox").className = "card party-lobby";
-  $("#mbox").innerHTML = `
-    <div class="party-lobby-head"><div><p class="eyebrow">Party room</p><h2>Waiting room</h2></div><button class="g" onclick="closeM()">Close</button></div>
+  const mbox = $("#mbox");
+  mbox.className = "card party-lobby";
+  mbox.innerHTML = `
+    <div class="party-lobby-head"><div><p class="eyebrow">Party room</p><h2>Waiting lounge</h2></div><button class="g" onclick="closeM()">Close</button></div>
     <div class="party-share"><div><small>Share this code to invite players</small><strong class="party-code">${esc(code)}</strong></div><button class="g" onclick="copyPartyCode()">Copy code</button></div>
-    <div class="party-roster-title"><h3>Players</h3><span>${data.players.length} / 4</span></div>
+    <div class="party-roster-title"><h3>Party profiles</h3><span>${data.players.length} / 4 players</span></div>
     <div class="party-roster">${data.players.map((p) => {
+      const leader = p.uid === data.host;
       const ready = p.ready === true;
-      const role = p.uid === data.host ? "Leader" : "Player";
-      return `<div class="party-player"><span class="party-player-color" style="--player-color:${esc(p.avColor || p.pc?.color || color)}"></span><div class="party-player-info"><strong>${esc(p.name || "Guest")}</strong><small>${role} · ${ready ? "Ready" : "Not ready"}</small></div><span class="party-ready-badge ${ready ? "is-ready" : ""}">${ready ? "Ready" : "Waiting"}</span></div>`;
+      const avatarColor = safeColor(p.avColor || p.pc?.color);
+      const pieceColor = safeColor(p.pc?.color);
+      const pieceFace = p.pc?.type ? p.pc : { type: "none", v: null };
+      return `<article class="party-profile-card">
+        <div class="party-profile-top">${face(p.av, avatarColor, 1)}<div class="party-profile-name"><strong>${esc(p.name || (p.guest ? "Guest" : "Player"))}</strong><small>${leader ? "Party leader" : "Party guest"}</small></div><span class="party-ready-badge ${leader || ready ? "is-ready" : ""}">${leader ? "Leader" : ready ? "Ready" : "Not ready"}</span></div>
+        <div class="party-profile-details"><div class="party-profile-detail"><span class="party-profile-label">Profile color</span><span class="party-profile-swatch" style="--profile-color:${avatarColor}"></span><span>${avatarColor.toUpperCase()}</span></div><div class="party-profile-detail"><span class="party-profile-label">Game piece</span>${face(pieceFace, pieceColor)}<span>${pieceColor.toUpperCase()}</span></div></div>
+      </article>`;
     }).join("")}</div>
-    <div class="party-lobby-actions"><button class="g" onclick="togglePartyReady()">${current?.ready ? "I'm not ready" : "I'm ready"}</button>${isLeader ? `<button onclick="startOnline()" ${allReady ? "" : "disabled"}>Start game</button>` : ""}</div>
-    <p class="party-ready-note">${allReady ? "Everyone is ready. The leader can start the game." : "All players must mark themselves ready before the leader can start."}</p>`;
+    <div class="party-lobby-actions">${!isLeader ? `<button class="g" onclick="togglePartyReady()">${current?.ready ? "I'm not ready" : "I'm ready"}</button>` : ""}${isLeader ? `<button onclick="startOnline()" ${allGuestsReady ? "" : "disabled"}>Start game</button>` : ""}</div>
+    <p class="party-ready-note">${isLeader ? (allGuestsReady ? "All guests are ready. You can start the game." : "Waiting for every guest to ready up. The leader does not need to ready up.") : "Mark yourself ready when you are ready to play."}</p>`;
+  mbox.append(ensurePartyChat());
   $("#modal").classList.add("on");
 }
 
@@ -132,8 +148,8 @@ watchParty = function (code) {
       G = hydrateGame(data.game);
       closeM();
       show("game");
+      document.body.append(ensurePartyChat());
       render();
-      ensurePartyChat();
       if (G.over && partyEndedGame !== G.gameId) {
         partyEndedGame = G.gameId;
         end(G.pl.find((p) => p.pcs.every((q) => q.done)));
@@ -146,6 +162,7 @@ watchParty = function (code) {
 
 async function togglePartyReady() {
   if (!PARTY || !me || !activePartyCode) return;
+  if (PARTY.host === me.uid) return toast("The party leader does not need to ready up.");
   const player = PARTY.players.find((p) => p.uid === me.uid);
   if (!player) return toast("You are not in this party.");
   try {
@@ -157,8 +174,9 @@ async function togglePartyReady() {
 
 startOnline = async function () {
   if (!PARTY || !activePartyCode || PARTY.host !== me.uid) return;
-  if (PARTY.players.length < 2 || !PARTY.players.every((p) => p.ready === true))
-    return toast("Everyone must be ready before the leader can start.");
+  const guests = PARTY.players.filter((p) => p.uid !== PARTY.host);
+  if (!guests.length || !guests.every((p) => p.ready === true))
+    return toast("All guests must be ready before the leader can start.");
   const game = makeGame(PARTY.players.length, PARTY.players);
   game.online = true;
   game.gameId = activePartyCode + "-" + Date.now().toString(36);

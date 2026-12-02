@@ -9,8 +9,7 @@ const Backend = {
       typeof FIREBASE_CONFIG === "undefined" ||
       !FIREBASE_CONFIG.apiKey ||
       FIREBASE_CONFIG.apiKey.startsWith("YOUR")
-    )
-      return;
+    ) return;
 
     try {
       if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
@@ -90,9 +89,10 @@ const Backend = {
   pub(u) {
     return {
       uid: u.uid,
-      name: u.name,
+      name: u.guest ? "Guest" : u.name,
+      guest: Boolean(u.guest),
       av: u.av,
-      avColor: u.avColor || u.pc.color,
+      avColor: u.avColor || u.pc?.color || "#e8a46a",
       pc: u.pc,
       ready: false,
     };
@@ -112,13 +112,10 @@ const Backend = {
       const s = await t.get(r);
       if (!s.exists) throw new Error("Party not found");
       const d = s.data();
-      if (d.players.some((p) => p.uid == u.uid)) return;
+      if (d.players.some((p) => p.uid === u.uid)) return;
       if (d.status !== "lobby") throw new Error("This game has already started");
       if (d.players.length >= 4) throw new Error("Party is full");
-      t.update(r, {
-        players: [...d.players, this.pub(u)],
-        playerIds: [...d.playerIds, u.uid],
-      });
+      t.update(r, { players: [...d.players, this.pub(u)], playerIds: [...d.playerIds, u.uid] });
     });
   },
   setPartyReady(code, uid, ready) {
@@ -128,8 +125,9 @@ const Backend = {
       if (!s.exists) throw new Error("Party not found");
       const d = s.data();
       if (d.status !== "lobby") throw new Error("This party has already started");
+      if (d.host === uid) throw new Error("The party leader does not need to ready up");
       if (!d.playerIds.includes(uid)) throw new Error("You are not in this party");
-      const players = d.players.map((p) => p.uid === uid ? { ...p, ready } : p);
+      const players = d.players.map((p) => p.uid === uid ? { ...p, ready: Boolean(ready) } : p);
       t.update(r, { players });
     });
   },
@@ -145,8 +143,7 @@ const Backend = {
   },
   watchPartyMessages(code, cb, onError) {
     return this.db.collection(`parties/${code}/messages`)
-      .orderBy("createdAt", "asc")
-      .limitToLast(50)
+      .orderBy("createdAt", "asc").limitToLast(50)
       .onSnapshot((snapshot) => cb(snapshot.docs.map((d) => ({ id: d.id, ...d.data() }))), onError);
   },
   startPartyGame(code, game) {
@@ -158,7 +155,8 @@ const Backend = {
       if (d.host !== this.auth.currentUser?.uid) throw new Error("Only the party leader can start the game");
       if (d.status !== "lobby") throw new Error("This game has already started");
       if (d.players.length < 2) throw new Error("At least two players are needed to start");
-      if (!d.players.every((p) => p.ready === true)) throw new Error("Everyone must be ready before the game starts");
+      if (!d.players.filter((p) => p.uid !== d.host).every((p) => p.ready === true))
+        throw new Error("All guests must be ready before the leader can start");
       t.update(r, { status: "playing", game });
     });
   },
