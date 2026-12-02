@@ -42,6 +42,7 @@ const Backend = {
       "auth/popup-closed-by-user": "Google sign-in was cancelled before it finished.",
       "auth/operation-not-supported-in-this-environment": "This browser cannot open the Google sign-in popup. Trying redirect sign-in instead.",
       "auth/network-request-failed": "A network error interrupted sign-in. Check your connection and try again.",
+      "auth/operation-not-allowed": "Enable Anonymous sign-in in Firebase Authentication to play as a guest online.",
       "permission-denied": "Firestore denied the profile request. Check that Firestore is enabled and its rules allow this signed-in user to read their profile.",
     };
     return messages[e?.code] || e?.message || "Firebase sign-in failed.";
@@ -65,6 +66,14 @@ const Backend = {
       }
       throw e;
     }
+  },
+  async ensureGuestAuth() {
+    if (!this.on) throw new Error("Firebase is not configured.");
+    const current = this.auth.currentUser;
+    if (current?.isAnonymous) return current;
+    if (current) await this.auth.signOut();
+    const credential = await this.auth.signInAnonymously();
+    return credential.user;
   },
   async getProfile(uid) {
     const s = await this.db.doc("users/" + uid).get();
